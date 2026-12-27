@@ -2,6 +2,8 @@ import {
   TOTAL_CARD_POINTS,
   SUITS,
   CARD_VALUES,
+  getDeckRanksForSuit,
+  getCardPoints,
   calculateRound,
   recomputeGame,
   getDealerForRound,
@@ -560,7 +562,19 @@ function openRoundSheet(existingRound = null) {
         : '',
     belote: existingRound?.belote || 'none',
     showCardHelper: false,
+    showDeckPicker: false,
+    selectedCards: [], // ordered list of 'suitId:rankId'
+    deckDixDeDer: false,
   };
+
+  function computeDeckTotal() {
+    let sum = draft.deckDixDeDer ? 10 : 0;
+    for (const key of draft.selectedCards) {
+      const [suitId, rankId] = key.split(':');
+      sum += getCardPoints(suitId, rankId, draft.suit);
+    }
+    return Math.min(TOTAL_CARD_POINTS, sum);
+  }
 
   function getTakerCardPoints() {
     const val = Math.min(
@@ -621,9 +635,17 @@ function openRoundSheet(existingRound = null) {
         </div>
       </div>
 
-      <button id="r-toggle-helper" class="card-helper-toggle" type="button">
-        <span>🃏 Aide au comptage des cartes</span>
-      </button>
+      <div class="points-helper-actions">
+        <button id="r-toggle-deck" class="deck-picker-toggle" type="button" aria-expanded="false">
+          <span class="deck-plus-badge" aria-hidden="true">+</span>
+          <span>Compter par cartes</span>
+        </button>
+        <button id="r-toggle-helper" class="card-helper-toggle" type="button" aria-expanded="false">
+          <span>🃏 Rapide</span>
+        </button>
+      </div>
+
+      <div id="r-deck-picker" class="deck-picker hidden"></div>
 
       <div id="r-card-helper" class="card-helper hidden">
         <div>
@@ -691,8 +713,112 @@ function openRoundSheet(existingRound = null) {
     const normalArea = root.querySelector('#r-normal-area');
     const capotArea = root.querySelector('#r-capot-area');
     const cardHelper = root.querySelector('#r-card-helper');
+    const deckPicker = root.querySelector('#r-deck-picker');
+    const toggleDeckBtn = root.querySelector('#r-toggle-deck');
+    const toggleHelperBtn = root.querySelector('#r-toggle-helper');
     const previewEl = root.querySelector('#r-preview');
     const submitBtn = root.querySelector('#r-submit');
+
+    function applyDeckTotal() {
+      if (draft.selectedCards.length === 0 && !draft.deckDixDeDer) {
+        draft.typedPoints = '';
+        pointsInput.value = '';
+      } else {
+        draft.typedPoints = String(computeDeckTotal());
+        pointsInput.value = draft.typedPoints;
+      }
+    }
+
+    function renderDeckPicker() {
+      if (!draft.showDeckPicker) return;
+      const selectedSet = new Set(draft.selectedCards);
+      const count = draft.selectedCards.length;
+      const total = computeDeckTotal();
+      const hasAny = count > 0 || draft.deckDixDeDer;
+
+      // Put trump suit first if one is selected, otherwise keep standard order
+      const orderedSuits = draft.suit
+        ? [
+            ...SUITS.filter((s) => s.id === draft.suit),
+            ...SUITS.filter((s) => s.id !== draft.suit),
+          ]
+        : SUITS;
+
+      const suitsHtml = orderedSuits
+        .map((suit) => {
+          const isTrump = draft.suit === suit.id;
+          const ranks = getDeckRanksForSuit(isTrump);
+          let suitSelectedPts = 0;
+          const cardsHtml = ranks
+            .map((rank) => {
+              const key = `${suit.id}:${rank.id}`;
+              const isSelected = selectedSet.has(key);
+              if (isSelected) suitSelectedPts += rank.points;
+              return `
+                <button
+                  class="deck-card ${suit.color === 'red' ? 'red' : ''} ${isSelected ? 'selected' : ''} ${rank.points === 0 ? 'zero-pts' : ''}"
+                  data-deck-card="${key}"
+                  type="button"
+                  aria-pressed="${isSelected ? 'true' : 'false'}"
+                  aria-label="${rank.label} de ${suit.label} (${rank.points} points)"
+                >
+                  <span class="deck-card-face">${rank.short}<span class="deck-card-suit">${suit.symbol}</span></span>
+                  <span class="deck-card-pts tabular">${rank.points > 0 ? `+${rank.points}` : '0'}</span>
+                  ${isSelected ? '<span class="deck-card-remove" aria-hidden="true">✕</span>' : ''}
+                </button>
+              `;
+            })
+            .join('');
+
+          return `
+            <div class="deck-suit-group ${isTrump ? 'is-trump' : ''}">
+              <div class="deck-suit-header">
+                <button class="deck-suit-title ${suit.color === 'red' ? 'red' : ''}" data-deck-set-suit="${suit.id}" type="button">
+                  <span class="deck-suit-symbol">${suit.symbol}</span>
+                  <span>${suit.label}</span>
+                  ${
+                    isTrump
+                      ? '<span class="deck-trump-pill">Atout</span>'
+                      : '<span class="deck-set-trump-hint">Mettre atout</span>'
+                  }
+                </button>
+                ${suitSelectedPts > 0 ? `<span class="deck-suit-pts tabular">+${suitSelectedPts}</span>` : ''}
+              </div>
+              <div class="deck-cards-grid">${cardsHtml}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      deckPicker.innerHTML = `
+        <div class="deck-toolbar">
+          <div class="deck-summary tabular">
+            ${
+              hasAny
+                ? `<strong>${count}</strong> carte${count > 1 ? 's' : ''}${draft.deckDixDeDer ? ' + Dix' : ''} · <strong>${total} pts</strong>`
+                : 'Touche les cartes pour additionner (retouche pour retirer)'
+            }
+          </div>
+          <div class="deck-toolbar-actions">
+            <button class="deck-action-btn ${draft.deckDixDeDer ? 'active' : ''}" data-deck-dix type="button">
+              Dix de der +10
+            </button>
+            <button class="deck-action-btn" data-deck-undo type="button" ${!hasAny ? 'disabled' : ''}>
+              ↩ Annuler
+            </button>
+            <button class="deck-action-btn danger" data-deck-clear type="button" ${!hasAny ? 'disabled' : ''}>
+              RAZ
+            </button>
+          </div>
+        </div>
+        ${
+          !draft.suit
+            ? '<div class="deck-trump-tip">💡 Touche une couleur ci-dessous (ou l’atout en haut) pour compter Valet = 20 et 9 = 14.</div>'
+            : ''
+        }
+        <div class="deck-suits-list">${suitsHtml}</div>
+      `;
+    }
 
     function syncUI() {
       // Taker buttons
@@ -732,8 +858,14 @@ function openRoundSheet(existingRound = null) {
         b.classList.toggle('active', b.dataset.belote === draft.belote);
       });
 
-      // Card helper
+      // Card helpers
       cardHelper.classList.toggle('hidden', !draft.showCardHelper);
+      deckPicker.classList.toggle('hidden', !draft.showDeckPicker);
+      toggleDeckBtn.classList.toggle('active', draft.showDeckPicker);
+      toggleDeckBtn.setAttribute('aria-expanded', String(draft.showDeckPicker));
+      toggleHelperBtn.classList.toggle('active', draft.showCardHelper);
+      toggleHelperBtn.setAttribute('aria-expanded', String(draft.showCardHelper));
+      renderDeckPicker();
 
       // Complement display
       const rawTyped = parseInt(draft.typedPoints, 10);
@@ -823,6 +955,9 @@ function openRoundSheet(existingRound = null) {
     root.querySelectorAll('#r-suit-row .suit-btn').forEach((b) => {
       b.addEventListener('click', () => {
         draft.suit = draft.suit === b.dataset.suit ? null : b.dataset.suit;
+        if (draft.selectedCards.length > 0 || draft.deckDixDeDer) {
+          applyDeckTotal();
+        }
         syncUI();
       });
     });
@@ -866,17 +1001,80 @@ function openRoundSheet(existingRound = null) {
         cleaned = String(TOTAL_CARD_POINTS);
         pointsInput.value = cleaned;
       }
+      draft.selectedCards = [];
+      draft.deckDixDeDer = false;
       draft.typedPoints = cleaned;
       syncUI();
     });
 
-    root.querySelector('#r-toggle-helper').addEventListener('click', () => {
-      draft.showCardHelper = !draft.showCardHelper;
+    toggleDeckBtn.addEventListener('click', () => {
+      draft.showDeckPicker = !draft.showDeckPicker;
+      if (draft.showDeckPicker) draft.showCardHelper = false;
       syncUI();
+    });
+
+    toggleHelperBtn.addEventListener('click', () => {
+      draft.showCardHelper = !draft.showCardHelper;
+      if (draft.showCardHelper) draft.showDeckPicker = false;
+      syncUI();
+    });
+
+    deckPicker.addEventListener('click', (e) => {
+      const cardBtn = e.target.closest('[data-deck-card]');
+      if (cardBtn) {
+        const key = cardBtn.dataset.deckCard;
+        const idx = draft.selectedCards.indexOf(key);
+        if (idx !== -1) {
+          draft.selectedCards.splice(idx, 1);
+        } else {
+          draft.selectedCards.push(key);
+        }
+        applyDeckTotal();
+        syncUI();
+        return;
+      }
+
+      const suitBtn = e.target.closest('[data-deck-set-suit]');
+      if (suitBtn) {
+        const suitId = suitBtn.dataset.deckSetSuit;
+        draft.suit = draft.suit === suitId ? null : suitId;
+        if (draft.selectedCards.length > 0 || draft.deckDixDeDer) {
+          applyDeckTotal();
+        }
+        syncUI();
+        return;
+      }
+
+      if (e.target.closest('[data-deck-dix]')) {
+        draft.deckDixDeDer = !draft.deckDixDeDer;
+        applyDeckTotal();
+        syncUI();
+        return;
+      }
+
+      if (e.target.closest('[data-deck-undo]')) {
+        if (draft.selectedCards.length > 0) {
+          draft.selectedCards.pop();
+        } else if (draft.deckDixDeDer) {
+          draft.deckDixDeDer = false;
+        }
+        applyDeckTotal();
+        syncUI();
+        return;
+      }
+
+      if (e.target.closest('[data-deck-clear]')) {
+        draft.selectedCards = [];
+        draft.deckDixDeDer = false;
+        applyDeckTotal();
+        syncUI();
+      }
     });
 
     root.querySelectorAll('[data-add-pts]').forEach((chip) => {
       chip.addEventListener('click', () => {
+        draft.selectedCards = [];
+        draft.deckDixDeDer = false;
         const add = Number(chip.dataset.addPts);
         const cur = parseInt(draft.typedPoints, 10) || 0;
         const next = Math.min(TOTAL_CARD_POINTS, cur + add);
@@ -887,6 +1085,8 @@ function openRoundSheet(existingRound = null) {
     });
 
     root.querySelector('#r-clear-pts').addEventListener('click', () => {
+      draft.selectedCards = [];
+      draft.deckDixDeDer = false;
       draft.typedPoints = '';
       pointsInput.value = '';
       syncUI();

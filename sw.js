@@ -1,4 +1,4 @@
-const CACHE_NAME = 'belote-pwa-v3';
+const CACHE_NAME = 'belote-pwa-v4';
 
 const ASSETS = [
   './',

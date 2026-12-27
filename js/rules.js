@@ -31,6 +31,37 @@ export const CARD_VALUES = {
   ],
 };
 
+export const DECK_RANKS = [
+  { id: 'A', label: 'As', short: 'A', trumpPoints: 11, plainPoints: 11 },
+  { id: '10', label: '10', short: '10', trumpPoints: 10, plainPoints: 10 },
+  { id: 'R', label: 'Roi', short: 'R', trumpPoints: 4, plainPoints: 4 },
+  { id: 'D', label: 'Dame', short: 'D', trumpPoints: 3, plainPoints: 3 },
+  { id: 'V', label: 'Valet', short: 'V', trumpPoints: 20, plainPoints: 2 },
+  { id: '9', label: '9', short: '9', trumpPoints: 14, plainPoints: 0 },
+  { id: '8', label: '8', short: '8', trumpPoints: 0, plainPoints: 0 },
+  { id: '7', label: '7', short: '7', trumpPoints: 0, plainPoints: 0 },
+];
+
+const TRUMP_RANK_ORDER = ['V', '9', 'A', '10', 'R', 'D', '8', '7'];
+const PLAIN_RANK_ORDER = ['A', '10', 'R', 'D', 'V', '9', '8', '7'];
+
+export function getDeckRanksForSuit(isTrump) {
+  const order = isTrump ? TRUMP_RANK_ORDER : PLAIN_RANK_ORDER;
+  return order.map((id) => {
+    const rank = DECK_RANKS.find((r) => r.id === id);
+    return {
+      ...rank,
+      points: isTrump ? rank.trumpPoints : rank.plainPoints,
+    };
+  });
+}
+
+export function getCardPoints(suitId, rankId, trumpSuitId) {
+  const rank = DECK_RANKS.find((r) => r.id === rankId);
+  if (!rank) return 0;
+  return suitId === trumpSuitId ? rank.trumpPoints : rank.plainPoints;
+}
+
 /**
  * Round a score if the "arrondi à la dizaine" option is enabled.
  * Standard French Belote rounding: 0-5 rounds down, 6-9 rounds up (so 85 -> 80, 77 -> 80, sum stays 160).
