@@ -17,12 +17,5 @@ python3 -m http.server 8080
 - Sur Mac : ouvre `http://localhost:8080`
 - Sur iPhone (même Wi-Fi) : ouvre `http://<IP-de-ton-Mac>:8080`
 
-## Mettre en ligne gratuitement pour tes proches
-Comme l'application est 100 % statique (aucun build nécessaire), tu peux la publier en 1 minute :
-- **Netlify Drop** : glisse-dépose simplement le dossier `belotte/` sur [app.netlify.com/drop](https://app.netlify.com/drop) pour obtenir un lien HTTPS permanent.
-- **GitHub Pages** : pousse ce dossier dans un dépôt GitHub puis active *Settings → Pages → Branch: main*.
-
-## Installer sur iPhone
-1. Ouvre le lien HTTPS dans **Safari** sur iPhone.
-2. Appuie sur **Partager** (icône carré + flèche vers le haut).
-3. Choisis **Sur l'écran d'accueil** → **Ajouter**.
+# Lien accessible par tous
+https://beloteo4c.netlify.app
