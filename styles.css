@@ -426,6 +426,46 @@ button {
   gap: 8px;
 }
 
+.banner-easter-egg {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid rgba(214, 54, 56, 0.28);
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.banner-easter-egg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.banner-easter-egg-quote {
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.banner-easter-egg-meta {
+  font-size: 0.74rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.banner-easter-egg-close {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(214, 54, 56, 0.14);
+  color: var(--danger);
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Rounds Table */
 .rounds-card {
   padding: 0;
@@ -1302,9 +1342,25 @@ body.sheet-open .fab-container {
   border-radius: var(--radius-md);
   padding: 12px 14px;
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.preview-main {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.preview-easter-egg {
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  font-size: 0.82rem;
+  font-style: italic;
+  font-weight: 700;
+  color: var(--danger);
+  line-height: 1.35;
 }
 
 .preview-status {

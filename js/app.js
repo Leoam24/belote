@@ -29,6 +29,36 @@ if (state.activeGame) {
 let currentTab = 'game'; // 'game' | 'history' | 'stats' | 'settings'
 let historySearch = '';
 let toastTimer = null;
+let dismissedEasterEggRoundId = null;
+
+const CASSANDRE_EASTER_EGG_QUOTE =
+  'Je vous jure que je ne veux plus entendre parler de cette règle de points débile !';
+
+function teamHasCassandre(game, team) {
+  if (!game) return false;
+  const teamName = team === 'A' ? game.teamA : game.teamB;
+  const teamPlayers =
+    Array.isArray(game.players) && game.players.length === 4
+      ? team === 'A'
+        ? [game.players[0], game.players[2]]
+        : [game.players[1], game.players[3]]
+      : [];
+  return [teamName, ...teamPlayers].some((name) =>
+    String(name || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .includes('cassandre')
+  );
+}
+
+function isCassandre80Dedans(game, round, outcome) {
+  if (!game || !round) return false;
+  if (round.mode !== 'normal') return false;
+  if (outcome !== 'dedans') return false;
+  if (Number(round.takerCardPoints) !== 80) return false;
+  return teamHasCassandre(game, round.taker);
+}
 
 // DOM Refs
 const headerTitle = document.getElementById('header-title');
@@ -252,6 +282,24 @@ function renderGameTab() {
       : '';
 
   let bannersHtml = '';
+  const lastRound =
+    game.rounds.length > 0 ? game.rounds[game.rounds.length - 1] : null;
+  if (
+    lastRound &&
+    lastRound.id !== dismissedEasterEggRoundId &&
+    isCassandre80Dedans(game, lastRound, lastRound.outcome)
+  ) {
+    bannersHtml += `
+      <div class="banner banner-easter-egg" role="status">
+        <div class="banner-easter-egg-body">
+          <span class="banner-easter-egg-quote">« ${escapeHtml(CASSANDRE_EASTER_EGG_QUOTE)} »</span>
+          <span class="banner-easter-egg-meta">— Cassandre, dedans à 80 pts</span>
+        </div>
+        <button id="btn-dismiss-easter-egg" class="banner-easter-egg-close" type="button" aria-label="Fermer">✕</button>
+      </div>
+    `;
+  }
+
   if (game.pendingLitige > 0) {
     bannersHtml += `
       <div class="banner banner-litige">
@@ -383,6 +431,14 @@ function renderGameTab() {
   const shareWinBtn = document.getElementById('btn-share-win');
   if (shareWinBtn) {
     shareWinBtn.addEventListener('click', () => shareGame(game));
+  }
+
+  const dismissEggBtn = document.getElementById('btn-dismiss-easter-egg');
+  if (dismissEggBtn && lastRound) {
+    dismissEggBtn.addEventListener('click', () => {
+      dismissedEasterEggRoundId = lastRound.id;
+      render();
+    });
   }
 
   mainContent.querySelectorAll('.round-row').forEach((row) => {
@@ -896,11 +952,12 @@ function openRoundSheet(existingRound = null) {
       submitBtn.disabled = false;
       submitBtn.style.opacity = '1';
 
+      const takerCardPoints = getTakerCardPoints();
       const res = calculateRound(
         {
           taker: draft.taker,
           mode: draft.mode,
-          takerCardPoints: getTakerCardPoints(),
+          takerCardPoints,
           belote: draft.belote,
           pendingLitige: litigeBefore,
         },
@@ -923,21 +980,34 @@ function openRoundSheet(existingRound = null) {
         sub = `Preneur : ${takerName}`;
       }
 
+      const showCassandreEgg = isCassandre80Dedans(
+        game,
+        { taker: draft.taker, mode: draft.mode, takerCardPoints },
+        res.outcome
+      );
+
       previewEl.innerHTML = `
-        <div class="preview-status">
-          <span class="preview-label ${res.outcome}">${label}</span>
-          <span class="preview-sub">${escapeHtml(sub)}</span>
-        </div>
-        <div class="preview-scores tabular">
-          <div class="preview-team">
-            <span class="preview-team-name">${escapeHtml(game.teamA)}</span>
-            <span class="preview-team-pts">+${res.pointsA}</span>
+        <div class="preview-main">
+          <div class="preview-status">
+            <span class="preview-label ${res.outcome}">${label}</span>
+            <span class="preview-sub">${escapeHtml(sub)}</span>
           </div>
-          <div class="preview-team">
-            <span class="preview-team-name">${escapeHtml(game.teamB)}</span>
-            <span class="preview-team-pts">+${res.pointsB}</span>
+          <div class="preview-scores tabular">
+            <div class="preview-team">
+              <span class="preview-team-name">${escapeHtml(game.teamA)}</span>
+              <span class="preview-team-pts">+${res.pointsA}</span>
+            </div>
+            <div class="preview-team">
+              <span class="preview-team-name">${escapeHtml(game.teamB)}</span>
+              <span class="preview-team-pts">+${res.pointsB}</span>
+            </div>
           </div>
         </div>
+        ${
+          showCassandreEgg
+            ? `<div class="preview-easter-egg">💬 « ${escapeHtml(CASSANDRE_EASTER_EGG_QUOTE)} »</div>`
+            : ''
+        }
       `;
     }
 
